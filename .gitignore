@@ -1,0 +1,74 @@
+HELP.md
+target/
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+*.yml
+!*.example.yml
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
+.vscode/
+
+# Frontend
+node_modules/
+frontend/node_modules/
+.env.local
+.env.*.local
+
+### AI
+.trae
+.env
+
+### Python
+__pycache__/
+*.pyc
+
+# ====== 项目通用 ======
+
+# B站集成缓存
+bilibili_auth.json
+bilibili_profile/
+
+# 构建产物
+echo-write-fronted/dist/
+
+# 日志 & 备份
+*.log
+*.bak
+
+# 大型二进制文件
+*.pdf
+
+# Markdown 文档（保留项目必需的）
+*.md
+!CLAUDE.md
+!**/README.md
+**/docs/
+
+# Claude 框架配置
+.claude/

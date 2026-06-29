@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.bubbles.server.mapper.ArticleMapper">
+
+    <insert id="add" useGeneratedKeys="true" keyProperty="id">
+        insert into article(title, content, cover_img, category_id, create_user, create_time, update_time, state, platform, topic_id)
+        VALUES (#{title},#{content},#{coverImg},#{categoryId},#{createUser},#{createTime},#{updateTime},#{state},#{platform},#{topicId})
+    </insert>
+
+    <select id="page" resultType="com.bubbles.pojo.vo.ArticleVO">
+        select  article.id,article.title,article.content,article.cover_img,article.state,article.platform,article.topic_id,article.category_id,article.create_time,article.update_time from article
+        <where>
+
+            <if test="title != null and title != ''"> AND title = #{title} </if>
+            <if test="categoryId != null and categoryId != ''"> AND category_id = #{categoryId} </if>
+            <if test="state !=null and state !='' "> AND state = #{state}</if>
+            <if test="createTime != null "> AND create_time = #{createTime} </if>
+            <if test="updateTime != null "> AND update_time = #{updateTime} </if>
+        </where>
+        order by create_time desc
+    </select>
+
+    <update id="update">
+        update article
+        <set>
+            <if test="title != null and title !='' ">title = #{title},</if>
+            <if test="content != null and content !='' ">content = #{content},</if>
+            <if test="coverImg != null and coverImg !='' ">cover_img = #{coverImg},</if>
+            <if test="state != null and state !='' ">state = #{state},</if>
+            <if test="categoryId != null and categoryId !='' ">category_id = #{categoryId},</if>
+            <if test="updateTime != null">update_time = #{updateTime}</if>
+        </set>
+        where id = #{id}
+    </update>
+</mapper>

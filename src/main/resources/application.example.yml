@@ -1,0 +1,56 @@
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3305/echo_write
+    username: your_db_username
+    password: your_db_password
+
+  alioss:
+    endpoint: oss-cn-beijing.aliyuncs.com
+    access-key-id: your_aliyun_access_key_id
+    access-key-secret: your_aliyun_access_key_secret
+    bucket-name: your_bucket_name
+
+  ai:
+    service:
+      base-url: http://localhost:8001
+      timeout: 60000
+
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+  type-aliases-package: com.bubbles.pojo
+  configuration:
+    map-underscore-to-camel-case: true
+
+bubbles:
+  jwt:
+    admin-secret-key: "your-admin-jwt-secret-at-least-32-bytes-long!"
+    admin-ttl: 7200000
+    admin-token-name: token
+    user-secret-key: "your-user-jwt-secret-at-least-32-bytes-here!"
+    user-ttl: 7200000
+    user-token-name: authentication
+  ai-writer:
+    system-user-id: 1
+    auto-publish:
+      enabled: false
+      after-sync: false
+      top-n: 5
+      min-score: 60
+      partition: all
+    snapshot:
+      sync-interval-min: 30
+      retention-days: 60
+
+logging:
+  level:
+    org.springframework.security.oauth2.jwt: DEBUG
+    com.nimbusds.jose: DEBUG
+    com.nimbusds.jwt: DEBUG
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+    path: /doc.html

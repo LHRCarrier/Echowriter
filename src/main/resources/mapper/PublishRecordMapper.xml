@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.bubbles.server.mapper.PublishRecordMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO article_publish_record(article_id, platform, publish_status, external_url, external_article_id, error_message, publish_time, created_at)
+        VALUES (#{articleId}, #{platform}, #{publishStatus}, #{externalUrl}, #{externalArticleId}, #{errorMessage}, #{publishTime}, #{createdAt})
+    </insert>
+
+    <update id="update">
+        UPDATE article_publish_record
+        <set>
+            <if test="publishStatus != null">publish_status = #{publishStatus},</if>
+            <if test="externalUrl != null">external_url = #{externalUrl},</if>
+            <if test="externalArticleId != null">external_article_id = #{externalArticleId},</if>
+            <if test="errorMessage != null">error_message = #{errorMessage},</if>
+            <if test="publishTime != null">publish_time = #{publishTime},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+</mapper>
