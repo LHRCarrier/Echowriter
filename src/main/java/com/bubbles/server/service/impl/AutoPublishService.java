@@ -118,7 +118,9 @@ public class AutoPublishService {
                 // 5. 记录处理状态
                 AiProcessRecord record = AiProcessRecord.builder()
                         .bvid(topic.getBvid())
-                        .articleId(null) // MyBatis add 不返回自增ID，暂时留空
+                        .source("bilibili")
+                        .sourceId(topic.getBvid())
+                        .articleId(null)
                         .processTime(LocalDateTime.now())
                         .status("generated")
                         .aiModel(writeResp.getModelUsed())

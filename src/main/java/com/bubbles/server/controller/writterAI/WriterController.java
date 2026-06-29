@@ -153,6 +153,8 @@ public class WriterController {
         if (request.getBvid() != null) {
             AiProcessRecord record = AiProcessRecord.builder()
                     .bvid(request.getBvid())
+                    .source("bilibili")
+                    .sourceId(request.getBvid())
                     .articleId(null)
                     .processTime(LocalDateTime.now())
                     .status("generated")

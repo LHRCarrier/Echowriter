@@ -34,6 +34,10 @@ public class ArticleServiceImpl implements ArticleService {
      */
     public void addArticle(ArticleDTO articleDTO) {
         Long currentId = BaseContext.getCurrentId();
+        if (currentId == null) {
+            currentId = 1L; // fallback to system user
+            log.warn("[撰稿] BaseContext.currentId 为空，回退使用系统用户ID=1");
+        }
         log.info("当前用户 ID: {}", currentId);
         Article article = new Article();
         BeanUtils.copyProperties(articleDTO,article);

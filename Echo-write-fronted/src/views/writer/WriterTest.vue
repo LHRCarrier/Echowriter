@@ -505,9 +505,11 @@ function startStream(params, side) {
 }
 
 const stopWriting = () => {
-  if (abortControllers.left) { abortControllers.left.abort(); writing.left = false; abortControllers.left = null }
-  if (abortControllers.right) { abortControllers.right.abort(); writing.right = false; abortControllers.right = null }
-  ElMessage.info('已停止生成'); saveState()
+  let stopped = false
+  if (abortControllers.left) { abortControllers.left.abort(); writing.left = false; abortControllers.left = null; stopped = true }
+  if (abortControllers.right) { abortControllers.right.abort(); writing.right = false; abortControllers.right = null; stopped = true }
+  if (stopped) ElMessage.info('已停止生成')
+  saveState()
 }
 
 const resetAll = () => {

@@ -885,10 +885,14 @@ class WriterService:
 
             # 如果KB是B，需要把结果中的a/b互换，保证返回结果中 a=KB b=无KB
             if blind and not kb_is_a:
+                # 同时修正verdict中的文章引用，否则结论会与分数矛盾
+                v = result.get("verdict", "")
+                for x, y in [("文章A", "文章B"), ("文章1", "文章2"), ("A篇", "B篇"), ("A文", "B文")]:
+                    v = v.replace(x, "\x00").replace(y, x).replace("\x00", y)
                 result = {
                     "a": result.get("b", {}),
                     "b": result.get("a", {}),
-                    "verdict": result.get("verdict", ""),
+                    "verdict": v,
                 }
 
             all_rounds.append(result)
