@@ -8,7 +8,9 @@ AI 驱动的多平台内容创作与管理平台。自动抓取热点话题，�
 
 ## 演示视频
 
-> [EchoWrite 项目演示视频](https://www.bilibili.com/video/BV1TxK962EAc/)
+<iframe src="//player.bilibili.com/player.html?bvid=BV1TxK962EAc" scrolling="no" border="0" frameborder="no" framespacing="0" allowfullscreen="true" width="800" height="500"></iframe>
+
+> 也可以直接访问 [B站视频链接](https://www.bilibili.com/video/BV1TxK962EAc/)
 
 ---
 
