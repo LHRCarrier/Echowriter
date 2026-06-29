@@ -126,9 +126,8 @@
               :icon="Edit"
               @click="handleWriteArticle(item)"
               :loading="writingBvid === item.bvid"
-              :disabled="item.alreadyProcessed"
             >
-              {{ item.alreadyProcessed ? '已生成' : '撰稿' }}
+              撰稿
             </el-button>
           </div>
         </div>
@@ -242,8 +241,6 @@ const handleWriteArticle = async (item) => {
     })
     if (result.code === 0) {
       ElMessage.success(`文章已生成并同步到文章管理：${result.data.title}`)
-      // 标记为已处理
-      item.alreadyProcessed = true
     }
   } catch (error) {
     console.error('撰稿失败:', error)
