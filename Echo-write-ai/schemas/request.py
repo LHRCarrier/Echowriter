@@ -132,6 +132,14 @@ class EvaluateKBRequest(BaseModel):
     rounds: Optional[int] = Field(1, description="评测轮数(1-5), 取均值提高一致性", ge=1, le=5)
 
 
+class AgentChatRequest(BaseModel):
+    """Agent chat request."""
+    article: dict = Field(..., description="Current article with title and content")
+    message: str = Field(..., description="User's chat message")
+    history: list = Field(default=[], description="Chat history [{'role':'user','content':'...'}, ...]")
+    skill_name: Optional[str] = Field(None, description="Optional skill name from skills/ directory")
+
+
 class PublishArticleRequest(BaseModel):
     """B站专栏发布请求"""
     title: str = Field(..., description="文章标题（最多40字）")

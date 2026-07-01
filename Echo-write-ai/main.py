@@ -6,7 +6,7 @@ from datetime import datetime
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from config import config
-from schemas.request import WriteArticleRequest, WriteFromHotRequest, AnalyzeHotTopicRequest, CollectInfoRequest, EvaluateKBRequest, PublishArticleRequest
+from schemas.request import WriteArticleRequest, WriteFromHotRequest, AnalyzeHotTopicRequest, CollectInfoRequest, EvaluateKBRequest, AgentChatRequest, PublishArticleRequest
 from schemas.response import WriteArticleResponse, AnalyzeHotTopicResponse, CollectInfoResponse, ServiceStatus, BiliHotResponse, PublishArticleResponse
 from services.writer_service import writer_service
 from services.hot_topic_service import hot_topic_service
@@ -481,6 +481,41 @@ async def bilibili_login():
         return {"message": "请在浏览器中扫码登录，登录完成后登录态将自动保存"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"登录失败: {str(e)}")
+
+
+# ==================== AI Agent 对话接口 ====================
+
+
+@app.post("/api/agent/chat", tags=["AI Agent"])
+async def agent_chat(request: AgentChatRequest):
+    """Agent chat SSE streaming endpoint."""
+    from services.agent_service import agent_service
+
+    def generate():
+        for event in agent_service.chat_stream(
+            article=request.article,
+            message=request.message,
+            history=request.history,
+            skill_name=request.skill_name,
+        ):
+            yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+
+    return StreamingResponse(
+        generate(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "Access-Control-Allow-Origin": "*",
+        },
+    )
+
+
+@app.get("/api/agent/skills", tags=["AI Agent"])
+async def list_agent_skills():
+    """Return all available agent skills."""
+    from agent.skill_loader import list_skills
+    return {"skills": list_skills()}
 
 
 # ==================== 信息搜集接口 ====================

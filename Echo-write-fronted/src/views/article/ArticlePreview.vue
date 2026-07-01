@@ -9,6 +9,7 @@ import '@vueup/vue-quill/dist/vue-quill.snow.css'
 import { getArticleDetailService, updateArticlesService } from '/src/api/article'
 import { getArticleCategoryListService } from '/src/api/article-category'
 import { uploadFileService } from '/src/api/common'
+import AgentPanel from './components/AgentPanel.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -261,6 +262,9 @@ onMounted(fetchArticle)
       </el-form>
     </el-drawer>
   </div>
+
+  <!-- AI Writing Agent -->
+  <AgentPanel :article="article" />
 </template>
 
 <style lang="scss" scoped>
