@@ -10,6 +10,7 @@ const routes = [
       { path: '/article/read', component: () => import('../views/article/ArticleDetail.vue') },
       { path: '/article/category', component: () => import('../views/article/ArticleCategory.vue') },
       { path: '/article/manage', component: () => import('../views/article/ArticleManage.vue') },
+      { path: '/article/preview', component: () => import('../views/article/ArticlePreview.vue') },
       { path: '/user/avatar', component: () => import('../views/user/UserAvatar.vue') },
       { path: '/user/info', component: () => import('../views/user/UserInfo.vue') },
       { path: '/user/changePassword', component: () => import('../views/user/UserChangePassword.vue') },

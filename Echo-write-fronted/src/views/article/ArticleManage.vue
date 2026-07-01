@@ -1,11 +1,13 @@
 <script setup>
 import {
     Edit,
-    Delete
+    Delete,
+    View
     // Loading  // B站自动发布（暂不启用）
 } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { ref, onMounted, computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { getArticleCategoryListService } from '../../api/article-category'
 import { getArticleListService, addArticlesService, deleteArticleService, updateArticlesService } from '../../api/article'
 // import { publishToPlatform } from '../../api/writer'  // B站自动发布（暂不启用）
@@ -13,6 +15,8 @@ import { getArticleListService, addArticlesService, deleteArticleService, update
 const pageNum = ref(1)//当前页
 const total = ref(20)//总条数
 const pageSize = ref(5)//每页条数
+
+const router = useRouter()
 
 //当每页条数发生了变化，调用此函数
 const onSizeChange = (size) => {
@@ -23,6 +27,10 @@ const onSizeChange = (size) => {
 const onCurrentChange = (num) => {
     pageNum.value = num
     getArticles()
+}
+
+const handlePreview = (row) => {
+    router.push(`/article/preview?id=${row.id}`)
 }
 
 const queryCategory = computed(() => (
@@ -413,10 +421,13 @@ onMounted(async () => {
             <el-table-column label="发表时间" prop="createTime"> </el-table-column>
             <el-table-column label="更新时间" prop="updateTime"></el-table-column>
             <el-table-column label="状态" prop="state"></el-table-column>
-            <el-table-column label="操作" width="100">
+            <el-table-column label="操作" width="180">
                 <template #default="{ row }">
-                    <el-button :icon="Edit" @click="openEditDrawer(row)" circle plain type="primary"></el-button>
-                    <el-button :icon="Delete" @click="deleteArticles(row)" circle plain type="danger"></el-button>
+                    <div class="action-btns">
+                        <el-button :icon="View" @click="handlePreview(row)" circle plain type="success"></el-button>
+                        <el-button :icon="Edit" @click="openEditDrawer(row)" circle plain type="primary"></el-button>
+                        <el-button :icon="Delete" @click="deleteArticles(row)" circle plain type="danger"></el-button>
+                    </div>
                 </template>
             </el-table-column>
             <!--
@@ -543,6 +554,12 @@ onMounted(async () => {
 
     .el-select {
         --el-select-width: 220px;
+    }
+
+    .action-btns {
+        display: flex;
+        gap: 4px;
+        flex-wrap: nowrap;
     }
 
     /* 抽屉样式 */
