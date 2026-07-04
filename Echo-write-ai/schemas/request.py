@@ -133,11 +133,17 @@ class EvaluateKBRequest(BaseModel):
 
 
 class AgentChatRequest(BaseModel):
-    """Agent chat request."""
+    """Agent chat request — handles both new messages and tool continuations.
+
+    For continuations: message is empty, history ends with tool results.
+    """
     article: dict = Field(..., description="Current article with title and content")
-    message: str = Field(..., description="User's chat message")
+    message: Optional[str] = Field("", description="User's chat message (empty for tool continuations)")
     history: list = Field(default=[], description="Chat history [{'role':'user','content':'...'}, ...]")
     skill_name: Optional[str] = Field(None, description="Optional skill name from skills/ directory")
+    api_key: Optional[str] = Field(None, description="User's custom API key override")
+    base_url: Optional[str] = Field(None, description="User's custom API base URL override")
+    model: Optional[str] = Field(None, description="User's custom model override")
 
 
 class PublishArticleRequest(BaseModel):

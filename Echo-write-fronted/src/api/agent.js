@@ -1,4 +1,5 @@
 import request from '/src/utils/request'
+import { useUserTokenStore } from '/src/stores/token.js'
 
 /**
  * Stream agent chat via SSE (Spring Boot proxy -> Python AI service).
@@ -6,8 +7,9 @@ import request from '/src/utils/request'
  * SSE message format: data: {"type":"text","content":"..."}\n\n
  * Sentinel: {"type":"done"} or {"type":"error","message":"..."}
  */
-export const chatStream = (params, onChunk, onComplete, onError, abortController) => {
-    const token = JSON.parse(localStorage.getItem('token') || '{}').token || ''
+export const chatStream = (params, onChunk, onComplete, onError, abortController, onToolCall) => {
+    const tokenStore = useUserTokenStore()
+    const token = tokenStore.token || ''
 
     fetch('/api/user/agent/chat', {
         method: 'POST',
@@ -43,6 +45,11 @@ export const chatStream = (params, onChunk, onComplete, onError, abortController
                         if (chunk && chunk.startsWith('{')) {
                             try {
                                 const event = JSON.parse(chunk)
+                                if (event.type === 'tool_call' && onToolCall) {
+                                    reader.cancel().catch(() => {})
+                                    onToolCall(event)
+                                    return
+                                }
                                 if (event.type === 'done') {
                                     reader.cancel().catch(() => {})
                                     onComplete && onComplete()

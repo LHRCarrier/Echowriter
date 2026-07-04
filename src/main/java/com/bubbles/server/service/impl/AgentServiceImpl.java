@@ -35,7 +35,9 @@ public class AgentServiceImpl implements AgentService {
     @Override
     public Flux<String> chatStream(AgentChatRequestDTO request) {
         String url = aiServiceBaseUrl + "/api/agent/chat";
-        log.info("[Agent SSE] Starting chat stream: skill={}", request.getSkillName());
+        log.info("[Agent SSE] Chat stream: skill={}, historyLen={}",
+                request.getSkillName(),
+                request.getHistory() != null ? request.getHistory().size() : 0);
 
         return webClient.post()
                 .uri(url)

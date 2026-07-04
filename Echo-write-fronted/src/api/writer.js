@@ -1,4 +1,5 @@
 import request from '/src/utils/request'
+import { useUserTokenStore } from '/src/stores/token.js'
 
 /** AI撰稿 */
 export const writeArticle = (params) => {
@@ -32,7 +33,8 @@ export const autoPublish = (topN = 5, partition = 'all', minScore = 60) => {
  * Spring Boot将Python的JSON-SSE转换为纯文本SSE: data:content\n\n
  */
 export const writeArticleStream = (params, onChunk, onComplete, onError) => {
-    const token = JSON.parse(localStorage.getItem('token') || '{}').token || ''
+    const tokenStore = useUserTokenStore()
+    const token = tokenStore.token || ''
 
     fetch('/api/user/writer/write/stream', {
         method: 'POST',

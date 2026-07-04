@@ -1,93 +1,45 @@
 """
 Agent chat service — streaming multi-turn conversation with LLM.
+
+Single entry point: chat() handles both new messages and
+tool continuations. The orchestrator detects the phase from history.
 """
 
-import json
-import re
-import requests
-
 from config import config
-from agent.skill_loader import load_skill, Skill
-from agent.prompt_builder import build_system_prompt
+from agent.orchestrator import AgentOrchestrator
+from agent.context import AgentContext, ContextConfig
+from agent.providers import OpenAIProvider
+from agent.retry.backoff import RetryConfig
 
 
 class AgentService:
-    """Multi-turn chat agent. Stateless — each call creates a fresh Session."""
+    """Multi-turn chat agent. Stateless — each call creates a fresh context."""
 
-    def chat_stream(self, article: dict, message: str, history: list, skill_name: str = None):
-        """Generator: yields event dicts {type, content} for SSE streaming."""
-        skill = None
-        if skill_name:
-            skill = load_skill(skill_name)
-            if skill is None:
-                yield {"type": "error", "message": f"Skill not found: {skill_name}"}
-                yield {"type": "done"}
-                return
+    def __init__(self):
+        self._orchestrator = AgentOrchestrator(
+            provider=OpenAIProvider(),
+            retry_config=RetryConfig(max_retries=3, base_delay=1.0, time_budget=120.0),
+            context_config=ContextConfig(max_turns=20, max_article_chars=8000),
+        )
 
-        system_prompt = build_system_prompt(article, skill, tools_enabled=False)
+    def chat(self, article: dict, message: str, history: list,
+             skill_name: str = None, api_key: str = None,
+             base_url: str = None, model: str = None):
+        """Generator: yields SSE event dicts for the agent conversation.
 
-        messages = [{"role": "system", "content": system_prompt}]
-        for turn in (history or []):
-            role = turn.get("role", "")
-            content = turn.get("content", "")
-            if role in ("user", "assistant") and content:
-                messages.append({"role": role, "content": content})
-        messages.append({"role": "user", "content": message})
-
-        try:
-            url = f"{config.OPENAI_BASE_URL}/v1/chat/completions"
-            headers = {
-                "Authorization": f"Bearer {config.OPENAI_API_KEY}",
-                "Content-Type": "application/json",
-            }
-            payload = {
-                "model": config.OPENAI_MODEL,
-                "messages": messages,
-                "max_tokens": 2048,
-                "temperature": 0.7,
-                "stream": True,
-            }
-
-            print(f"[AgentService] Calling LLM: model={config.OPENAI_MODEL}, messages={len(messages)}")
-
-            stream_session = requests.Session()
-            stream_session.trust_env = False
-            response = stream_session.post(
-                url,
-                headers=headers,
-                json=payload,
-                timeout=600,
-                proxies={"http": None, "https": None},
-                stream=True,
-            )
-
-            print(f"[AgentService] LLM response status: {response.status_code}")
-
-            if response.status_code == 200:
-                for line in response.iter_lines(chunk_size=1024):
-                    if line:
-                        line = line.decode("utf-8").strip()
-                        if line.startswith("data: "):
-                            data = line[6:]
-                            if data == "[DONE]":
-                                break
-                            try:
-                                result = json.loads(data)
-                                if "choices" in result and len(result["choices"]) > 0:
-                                    delta = result["choices"][0].get("delta", {})
-                                    content = delta.get("content", "")
-                                    if content:
-                                        yield {"type": "text", "content": content}
-                            except json.JSONDecodeError:
-                                continue
-            else:
-                yield {"type": "error", "message": f"LLM API error: status {response.status_code}"}
-
-        except Exception as e:
-            print(f"[AgentService] Error: {e}")
-            yield {"type": "error", "message": f"Agent service error: {str(e)}"}
-
-        yield {"type": "done"}
+        Handles both initial chat and post-tool continuation in a single
+        method. The orchestrator detects the phase from history.
+        """
+        ctx = AgentContext(
+            article=article,
+            message=message or "",
+            history=history or [],
+            skill_name=skill_name,
+            api_key=api_key or config.OPENAI_API_KEY,
+            base_url=base_url or config.OPENAI_BASE_URL,
+            model=model or config.OPENAI_MODEL,
+        )
+        yield from self._orchestrator.run(ctx)
 
 
 agent_service = AgentService()

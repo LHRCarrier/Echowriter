@@ -3,10 +3,13 @@ import { ref, watch, nextTick, onMounted } from 'vue'
 import { useAgentStore } from '/src/stores/agent'
 import { marked } from 'marked'
 import { ChatDotRound, Close } from '@element-plus/icons-vue'
+import { ElMessage } from 'element-plus'
 
 const props = defineProps({
     article: { type: Object, required: true }
 })
+
+const emit = defineEmits(['article-updated'])
 
 const store = useAgentStore()
 const inputMessage = ref('')
@@ -14,6 +17,7 @@ const messageListRef = ref(null)
 
 onMounted(() => {
     store.loadSkills()
+    store.setToolExecutor(executeTool)
 })
 
 watch(() => props.article?.id, (newId, oldId) => {
@@ -51,6 +55,95 @@ const handleKeydown = (e) => {
 const renderMarkdown = (content) => {
     if (!content) return ''
     return marked.parse(content)
+}
+
+// ---- Tool execution ----
+
+const executeTool = (name, args, article) => {
+    switch (name) {
+        case 'update_title':
+            return execUpdateTitle(args.new_title, article)
+        case 'replace_section':
+            return execReplaceSection(args.section_heading, args.new_content, article, args.paragraph_index)
+        case 'append_content':
+            return execAppendContent(args.content, article)
+        default:
+            return { success: false, error: `Unknown tool: ${name}` }
+    }
+}
+
+const execUpdateTitle = (newTitle, article) => {
+    if (!newTitle) return { success: false, error: '标题不能为空' }
+    article.title = newTitle
+    emit('article-updated', article)
+    ElMessage.success('标题已更新')
+    return { success: true, message: `标题已更新为: ${newTitle}` }
+}
+
+const execReplaceSection = (sectionHeading, newContent, article, paragraphIndex) => {
+    if (!newContent) return { success: false, error: '新内容不能为空' }
+    if (!sectionHeading && paragraphIndex == null) return { success: false, error: '需要章节标题或段落序号来定位' }
+
+    const rawContent = article.content || ''
+
+    if (sectionHeading) {
+        // --- Mode 1: find by Markdown heading (strip HTML first) ---
+        const cleanContent = stripHtml(rawContent)
+        const escaped = sectionHeading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        const headingRegex = new RegExp(
+            `(#{1,6}\\s+${escaped}\\s*\\n)([\\s\\S]*?)(?=\\n#{1,6}\\s+|$)`,
+            'i'
+        )
+        const match = cleanContent.match(headingRegex)
+        if (!match) {
+            return { success: false, error: `未找到标题为 "${sectionHeading}" 的章节。提示：如果文章没有 Markdown 标题（##），请使用 paragraph_index 参数。` }
+        }
+        const before = cleanContent.substring(0, match.index)
+        const after = cleanContent.substring(match.index + match[0].length)
+        // Strip the heading from newContent if the LLM included it (avoids duplicate headings)
+        let body = newContent
+        const headingMatch = body.match(new RegExp(`^#{1,6}\\s+${escaped}\\s*\\n?`, 'i'))
+        if (headingMatch) {
+            body = body.substring(headingMatch[0].length)
+        }
+        article.content = before + match[1] + body + '\n\n' + after
+        emit('article-updated', article)
+        ElMessage.success(`章节"${sectionHeading}"已更新`)
+        return { success: true, message: `章节"${sectionHeading}"内容已替换` }
+    }
+
+    // --- Mode 2: replace by paragraph index ---
+    // Strip HTML, split into non-empty paragraphs
+    const clean = stripHtml(rawContent)
+    const paragraphs = clean.split(/\n+/).filter(p => p.trim())
+    const idx = paragraphIndex - 1
+    if (idx < 0 || idx >= paragraphs.length) {
+        return { success: false, error: `段落序号 ${paragraphIndex} 超出范围（文章共 ${paragraphs.length} 段）` }
+    }
+    paragraphs[idx] = newContent
+    // Re-wrap as basic HTML paragraphs
+    article.content = paragraphs.map(p => `<p>${p}</p>`).join('\n')
+    emit('article-updated', article)
+    ElMessage.success(`第${paragraphIndex}段已更新`)
+    return { success: true, message: `第${paragraphIndex}段内容已替换` }
+}
+
+const stripHtml = (text) => {
+    return (text || '')
+        .replace(/<\/?(p|div|h[1-6]|li|tr|br|section|article)[^>]*>/gi, '\n')
+        .replace(/<[^>]*>/g, '')
+        .replace(/\n{3,}/g, '\n\n')
+        .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+        .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, ' ')
+        .trim()
+}
+
+const execAppendContent = (content, article) => {
+    if (!content) return { success: false, error: '追加内容不能为空' }
+    article.content = (article.content || '') + '\n\n' + content
+    emit('article-updated', article)
+    ElMessage.success('内容已追加到文章末尾')
+    return { success: true, message: '内容已追加' }
 }
 </script>
 
@@ -91,7 +184,11 @@ const renderMarkdown = (content) => {
             <div
                 v-for="(msg, i) in store.messages"
                 :key="i"
-                :class="['agent-message', msg.role === 'user' ? 'agent-message--user' : 'agent-message--assistant']"
+                :class="[
+                    'agent-message',
+                    msg.tool ? 'agent-message--tool' : '',
+                    msg.role === 'user' ? 'agent-message--user' : msg.tool ? '' : 'agent-message--assistant'
+                ]"
             >
                 <div class="agent-message__bubble" v-html="renderMarkdown(msg.content) || '&nbsp;'"></div>
             </div>
@@ -228,6 +325,19 @@ const renderMarkdown = (content) => {
             background: #f5f7fa;
             color: #303133;
             border-radius: 12px 12px 12px 4px;
+        }
+    }
+
+    &--tool {
+        justify-content: center;
+
+        .agent-message__bubble {
+            background: #fdf6ec;
+            color: #b88230;
+            border-radius: 8px;
+            font-size: 12px;
+            padding: 6px 12px;
+            max-width: 90%;
         }
     }
 

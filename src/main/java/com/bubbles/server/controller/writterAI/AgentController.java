@@ -1,8 +1,11 @@
 package com.bubbles.server.controller.writterAI;
 
+import com.bubbles.common.context.BaseContext;
 import com.bubbles.common.result.Result;
 import com.bubbles.pojo.dto.AgentChatRequestDTO;
+import com.bubbles.pojo.entity.UserApiKey;
 import com.bubbles.server.service.AgentService;
+import com.bubbles.server.service.UserApiKeyService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -11,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 
 @Slf4j
@@ -21,13 +25,40 @@ import java.util.Map;
 public class AgentController {
 
     private final AgentService agentService;
+    private final UserApiKeyService userApiKeyService;
+
+    private void injectUserApiKey(AgentChatRequestDTO request) {
+        Long userId = BaseContext.getCurrentId();
+        if (userId == null) return;
+        try {
+            List<UserApiKey> keys = userApiKeyService.getActiveKeys(userId);
+            for (UserApiKey k : keys) {
+                if (k.getApiKey() != null && !k.getApiKey().isEmpty()
+                        && request.getApiKey() == null) {
+                    request.setApiKey(k.getApiKey());
+                }
+                if (k.getBaseUrl() != null && !k.getBaseUrl().isEmpty()
+                        && request.getBaseUrl() == null) {
+                    request.setBaseUrl(k.getBaseUrl());
+                }
+                if (k.getModel() != null && !k.getModel().isEmpty()
+                        && request.getModel() == null) {
+                    request.setModel(k.getModel());
+                }
+            }
+        } catch (Exception e) {
+            log.warn("[Agent] Failed to inject user API key: {}", e.getMessage());
+        }
+    }
 
     @PostMapping(value = "/chat")
-    @Operation(summary = "Agent对话(SSE流式)", description = "与AI写作助手进行多轮对话，SSE流式返回")
+    @Operation(summary = "Agent对话(SSE流式)", description = "与AI写作助手进行多轮对话，支持工具调用续接。SSE流式返回。")
     public SseEmitter chat(@RequestBody AgentChatRequestDTO request) {
-        log.info("[Agent] Chat request: skill={}, historyLen={}",
+        injectUserApiKey(request);
+        log.info("[Agent] Chat request: skill={}, historyLen={}, hasUserKey={}",
                 request.getSkillName(),
-                request.getHistory() != null ? request.getHistory().size() : 0);
+                request.getHistory() != null ? request.getHistory().size() : 0,
+                request.getApiKey() != null);
 
         SseEmitter emitter = new SseEmitter(600000L);
 

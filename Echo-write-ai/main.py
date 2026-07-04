@@ -488,15 +488,23 @@ async def bilibili_login():
 
 @app.post("/api/agent/chat", tags=["AI Agent"])
 async def agent_chat(request: AgentChatRequest):
-    """Agent chat SSE streaming endpoint."""
+    """Agent chat SSE streaming endpoint.
+
+    Handles both new chat messages and post-tool continuations.
+    The server detects the phase from conversation history — if the last
+    message is a tool result, it enters continuation mode (text-only).
+    """
     from services.agent_service import agent_service
 
     def generate():
-        for event in agent_service.chat_stream(
+        for event in agent_service.chat(
             article=request.article,
-            message=request.message,
+            message=request.message or "",
             history=request.history,
             skill_name=request.skill_name,
+            api_key=request.api_key,
+            base_url=request.base_url,
+            model=request.model,
         ):
             yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
 

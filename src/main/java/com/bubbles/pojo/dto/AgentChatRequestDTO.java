@@ -19,7 +19,12 @@ public class AgentChatRequestDTO {
     private String message;
 
     @Builder.Default
-    private List<Map<String, String>> history = List.of();
+    private List<Map<String, Object>> history = List.of();
 
     private String skillName;
+
+    // User API key overrides — populated by controller from user_api_key table
+    private String apiKey;
+    private String baseUrl;
+    private String model;
 }

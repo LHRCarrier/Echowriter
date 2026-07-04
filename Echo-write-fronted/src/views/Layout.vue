@@ -11,7 +11,8 @@ import {
     Monitor,
     Setting,
     VideoCamera,
-    Reading
+    Reading,
+    Key
 } from '@element-plus/icons-vue'
 import avatar from '/src/assets/default.png'
 import router from '../router';
@@ -136,6 +137,12 @@ const handleCommand = (command) => {
                             <EditPen />
                         </el-icon>
                         <span>修改密码</span>
+                    </el-menu-item>
+                    <el-menu-item index="/user/api-key">
+                        <el-icon>
+                            <Key />
+                        </el-icon>
+                        <span>API Key</span>
                     </el-menu-item>
                 </el-sub-menu>
             </el-menu>

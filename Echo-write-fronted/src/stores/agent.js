@@ -12,6 +12,9 @@ export const useAgentStore = defineStore('agent', () => {
     const abortController = ref(null)
     const streamingContent = ref('')
 
+    // Set by the component that owns the editor
+    let toolExecutor = null
+
     const isStreaming = computed(() => loading.value)
 
     const loadSkills = async () => {
@@ -23,12 +26,23 @@ export const useAgentStore = defineStore('agent', () => {
         }
     }
 
-    const sendMessage = async (article, message) => {
-        if (loading.value) return
-        if (!message.trim()) return
+    const setToolExecutor = (fn) => {
+        toolExecutor = fn
+    }
 
-        messages.value.push({ role: 'user', content: message })
-        history.value.push({ role: 'user', content: message })
+    const sendMessage = async (article, message) => {
+        // Allow tool continuations to bypass the loading guard — they are
+        // triggered by handleToolCalls while the first stream is still active.
+        const isContinuation = history.value.length > 0
+            && history.value[history.value.length - 1].role === 'tool'
+
+        if (loading.value && !isContinuation) return
+        if (!message.trim() && !isContinuation) return
+
+        if (message.trim()) {
+            messages.value.push({ role: 'user', content: message })
+            history.value.push({ role: 'user', content: message })
+        }
         loading.value = true
         streamingContent.value = ''
 
@@ -40,26 +54,29 @@ export const useAgentStore = defineStore('agent', () => {
                 content: article?.content || ''
             },
             message,
-            history: history.value.slice(0, -1),
+            history: isContinuation ? [...history.value] : history.value.slice(0, -1),
             skillName: activeSkill.value
         }
 
-        const assistantMsg = { role: 'assistant', content: '' }
-        messages.value.push(assistantMsg)
+        // Use reactive index instead of raw object reference.
+        // Direct mutation of a raw object bypasses Vue's Proxy — template won't re-render.
+        const msgIndex = messages.value.length
+        messages.value.push({ role: 'assistant', content: '' })
 
         chatStream(
             params,
             (event) => {
                 if (event.type === 'text') {
                     streamingContent.value += event.content
-                    assistantMsg.content = streamingContent.value
+                    messages.value[msgIndex].content = streamingContent.value
                 }
             },
             () => {
-                if (assistantMsg.content) {
-                    history.value.push({ role: 'assistant', content: assistantMsg.content })
+                const finalContent = messages.value[msgIndex].content
+                if (finalContent) {
+                    history.value.push({ role: 'assistant', content: finalContent })
                 } else {
-                    messages.value.pop()
+                    messages.value.splice(msgIndex, 1)
                 }
                 streamingContent.value = ''
                 loading.value = false
@@ -67,13 +84,74 @@ export const useAgentStore = defineStore('agent', () => {
             },
             (error) => {
                 console.error('[Agent] Chat error:', error)
-                assistantMsg.content = streamingContent.value || '_(请求失败，请重试)_'
+                messages.value[msgIndex].content = streamingContent.value || '_(请求失败，请重试)_'
                 streamingContent.value = ''
                 loading.value = false
                 abortController.value = null
             },
-            abortController.value
+            abortController.value,
+            (toolCallEvent) => {
+                // Tool call received — execute tools and auto-continue
+                handleToolCalls(article, toolCallEvent)
+            }
         )
+    }
+
+    const handleToolCalls = (article, toolCallEvent) => {
+        const tools = toolCallEvent.tools || []
+        if (tools.length === 0) return
+
+        // Remove the empty assistant message placeholder
+        messages.value.pop()
+
+        // Execute each tool on the article
+        const toolResults = []
+        for (const tc of tools) {
+            const result = toolExecutor
+                ? toolExecutor(tc.name, tc.arguments, article)
+                : { success: false, error: 'no tool executor registered' }
+            toolResults.push({
+                call_id: tc.call_id,
+                name: tc.name,
+                result,
+            })
+        }
+
+        // Build OpenAI-format assistant tool_call message
+        const assistantToolMsg = {
+            role: 'assistant',
+            content: null,
+            tool_calls: tools.map(tc => ({
+                id: tc.call_id,
+                type: 'function',
+                function: {
+                    name: tc.name,
+                    arguments: JSON.stringify(tc.arguments),
+                },
+            })),
+        }
+        history.value.push(assistantToolMsg)
+        messages.value.push({ role: 'assistant', content: '_[调用工具...]_', tool: true })
+
+        // Build tool result messages
+        for (const tr of toolResults) {
+            const resultText = tr.result.success !== false
+                ? (tr.result.message || 'ok')
+                : `Error: ${tr.result.error || 'unknown'}`
+            history.value.push({
+                role: 'tool',
+                tool_call_id: tr.call_id,
+                content: resultText,
+            })
+            messages.value.push({
+                role: 'tool',
+                content: `${tr.name}: ${resultText}`,
+                tool: true,
+            })
+        }
+
+        // Auto-continue — same endpoint, empty message, server detects phase from history
+        sendMessage(article, '')
     }
 
     const stopGeneration = () => {
@@ -111,6 +189,7 @@ export const useAgentStore = defineStore('agent', () => {
     return {
         messages, history, loading, activeSkill, skills, panelOpen,
         streamingContent, isStreaming,
-        loadSkills, sendMessage, stopGeneration, setSkill, clearChat, togglePanel
+        loadSkills, sendMessage, stopGeneration, setSkill, clearChat, togglePanel,
+        setToolExecutor,
     }
 })
