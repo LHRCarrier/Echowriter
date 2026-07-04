@@ -113,16 +113,38 @@ const execReplaceSection = (sectionHeading, newContent, article, paragraphIndex)
     }
 
     // --- Mode 2: replace by paragraph index ---
-    // Strip HTML, split into non-empty paragraphs
-    const clean = stripHtml(rawContent)
-    const paragraphs = clean.split(/\n+/).filter(p => p.trim())
-    const idx = paragraphIndex - 1
-    if (idx < 0 || idx >= paragraphs.length) {
-        return { success: false, error: `段落序号 ${paragraphIndex} 超出范围（文章共 ${paragraphs.length} 段）` }
+    // Split by <p> tag boundaries to preserve HTML structure
+    const pTagRegex = /<p\b[^>]*>[\s\S]*?<\/p>/gi
+    const pBlocks = rawContent.match(pTagRegex)
+    if (!pBlocks || pBlocks.length === 0) {
+        // Fallback: plain text splitting
+        const clean = stripHtml(rawContent)
+        const paras = clean.split(/\n+/).filter(p => p.trim())
+        const idx = paragraphIndex - 1
+        if (idx < 0 || idx >= paras.length) {
+            return { success: false, error: `段落序号 ${paragraphIndex} 超出范围（文章共 ${paras.length} 段）` }
+        }
+        paras[idx] = newContent
+        article.content = paras.map(p => `<p>${p}</p>`).join('\n')
+        emit('article-updated', article)
+        ElMessage.success(`第${paragraphIndex}段已更新`)
+        return { success: true, message: `第${paragraphIndex}段内容已替换` }
     }
-    paragraphs[idx] = newContent
-    // Re-wrap as basic HTML paragraphs
-    article.content = paragraphs.map(p => `<p>${p}</p>`).join('\n')
+    const idx = paragraphIndex - 1
+    if (idx < 0 || idx >= pBlocks.length) {
+        return { success: false, error: `段落序号 ${paragraphIndex} 超出范围（文章共 ${pBlocks.length} 段）` }
+    }
+    // Replace the target <p> block, preserve all other HTML
+    pBlocks[idx] = `<p>${newContent}</p>`
+    const nonPTagParts = rawContent.split(pTagRegex)
+    // Interleave non-p-tag content with p blocks
+    // nonPTagParts has length = pBlocks.length + 1
+    let result = ''
+    for (let i = 0; i < pBlocks.length; i++) {
+        result += (nonPTagParts[i] || '') + pBlocks[i]
+    }
+    result += nonPTagParts[nonPTagParts.length - 1] || ''
+    article.content = result
     emit('article-updated', article)
     ElMessage.success(`第${paragraphIndex}段已更新`)
     return { success: true, message: `第${paragraphIndex}段内容已替换` }
